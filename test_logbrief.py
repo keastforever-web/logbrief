@@ -2,11 +2,23 @@ import json
 import subprocess
 import sys
 import unittest
+import tracemalloc
 from pathlib import Path
 from logbrief import clean, render, summarize
 
 
 class LogBriefTests(unittest.TestCase):
+    def test_large_context_with_tiny_budget_avoids_candidate_explosion(self):
+        text = '\n'.join(['error: failed'] * 256)
+        tracemalloc.start()
+        try:
+            result = summarize(text, 1, 2048)
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(result['selected_lines'], 1)
+        self.assertLess(peak, 2_000_000)
+
     def test_custom_match_keeps_project_specific_failure(self):
         result = summarize('BUILD STOPPED: missing SDK\n' + '\n'.join(['cleanup'] * 20), 1, 0, matches=['build stopped'])
         self.assertEqual(result['entries'][0]['text'], 'BUILD STOPPED: missing SDK')
