@@ -32,11 +32,13 @@ def summarize(text, max_lines=80, context=2, matches=None):
     hits = [i for i, line in enumerate(lines) if ERROR.search(line) or EXCEPTION_HEADER.search(line)
             or any(keyword in line.casefold() for keyword in keywords)]
     # Prefer recent failures, then nearby context, then the final output.
-    priority = list(reversed(hits))
-    for distance in range(1, context + 1):
-        for i in reversed(hits):
-            priority.extend([i + distance, i - distance])
-    priority.extend(range(len(lines) - 1, -1, -1))
+    def candidates():
+        yield from reversed(hits)
+        for distance in range(1, min(context, len(lines)) + 1):
+            for i in reversed(hits):
+                yield i + distance
+                yield i - distance
+        yield from range(len(lines) - 1, -1, -1)
     selected = set(list(reversed(hits))[:max_lines])
     # Keep ordinary Python traceback frames together when the remaining budget fits.
     groups = []
@@ -53,7 +55,7 @@ def summarize(text, max_lines=80, context=2, matches=None):
         group = set(range(start, end + 1))
         if len(selected | group) <= max_lines:
             selected.update(group)
-    for i in priority:
+    for i in candidates():
         if len(selected) >= max_lines:
             break
         if 0 <= i < len(lines):
