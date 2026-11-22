@@ -96,6 +96,8 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="machine-readable summary")
     parser.add_argument("--match", action="append", default=[], metavar="TEXT",
                         help="additional case-insensitive literal priority text; repeatable")
+    parser.add_argument("--fail-on-match", action="store_true",
+                        help="exit 1 when built-in or custom priority text matches")
     args = parser.parse_args(argv)
     if args.max_lines < 1 or args.context < 0:
         parser.error("--max-lines must be positive; --context must be nonnegative")
@@ -105,7 +107,8 @@ def main(argv=None):
         print(json.dumps(result, ensure_ascii=True, indent=2) if args.json else render(result), end="\n" if args.json else "")
     except (OSError, UnicodeError) as exc:
         parser.exit(2, f"logbrief: {exc}\n")
+    return int(args.fail_on_match and result["error_lines"] > 0)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

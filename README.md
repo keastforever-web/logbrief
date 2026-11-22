@@ -8,6 +8,7 @@ Turn noisy build and test logs into deterministic, line-numbered summaries for h
 python logbrief.py build.log --max-lines 80 --context 2
 python logbrief.py build.log --json
 python logbrief.py build.log --match "BUILD STOPPED" --match "SDK missing"
+python logbrief.py build.log --json --match "BUILD STOPPED" --fail-on-match
 ```
 
 Pipe input on Unix or PowerShell:
@@ -43,6 +44,13 @@ LogBrief: 5/5 lines; 1 error matches; 0 omitted
 `--max-lines` limits selected source lines before folding, not tokens, bytes or total rendered lines. JSON exposes `input_lines`, `selected_lines`, `omitted_lines`, `error_lines`, and entries with original start/end positions. Redaction happens before selection. Errors are keyword matches, not semantic diagnosis; omitted content may be relevant. Input is read into memory, so split very large logs first. UTF-8 files with invalid bytes use replacement characters.
 
 Credential masking is best effort, not a security guarantee. Review summaries before sharing; arbitrary personal data and unknown secret formats are not detected. This tool never uploads logs or executes their contents.
+
+With `--fail-on-match`, LogBrief prints its report and exits 1 when it finds any
+built-in or custom match, or 0 when it finds none. Without the flag, a report
+exits 0 even if it contains matches. Invalid options and input errors exit 2.
+Use this opt-in mode for log checks where the matching rules fit your CI job.
+The build or test command's own exit status remains the direct signal of its
+success.
 
 ## Development
 

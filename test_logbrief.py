@@ -105,6 +105,21 @@ class LogBriefTests(unittest.TestCase):
         self.assertEqual(process.returncode, 0)
         self.assertEqual(json.loads(process.stdout)['error_lines'], 1)
 
+    def test_cli_fail_on_match_is_opt_in_and_prints_report(self):
+        command = [sys.executable, str(Path(__file__).with_name('logbrief.py')),
+                   '--json', '--match', 'BUILD STOPPED']
+        for log, enabled, exit_code, matches in [
+            ('BUILD STOPPED', False, 0, 1),
+            ('BUILD STOPPED', True, 1, 1),
+            ('error: compiler halted', True, 1, 1),
+            ('build finished', True, 0, 0),
+        ]:
+            with self.subTest(log=log, enabled=enabled):
+                arguments = command + (['--fail-on-match'] if enabled else [])
+                process = subprocess.run(arguments, input=log, capture_output=True, text=True)
+                self.assertEqual(process.returncode, exit_code, process.stderr)
+                self.assertEqual(json.loads(process.stdout)['error_lines'], matches)
+
     def test_cli_bad_budget(self):
         process = subprocess.run([sys.executable, str(Path(__file__).with_name('logbrief.py')), '--max-lines', '0'], capture_output=True)
         self.assertEqual(process.returncode, 2)
