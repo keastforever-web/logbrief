@@ -18,7 +18,16 @@ python logbrief.py < build.log
 ```
 
 ```powershell
-Get-Content build.log | python logbrief.py --max-lines 30
+Get-Content -Encoding UTF8 build.log | python -X utf8 logbrief.py --max-lines 30
+```
+
+Use `--focus` in CI reports to keep priority matches, their surrounding lines,
+and complete Python tracebacks that fit. When nothing matches, the report
+contains zero selected lines. Combine with `--context 0` for nearby-line
+suppression; complete tracebacks that fit may still be included.
+
+```sh
+python logbrief.py build.log --json --focus --context 1 --fail-on-match
 ```
 
 Optional installation: `python -m pip install .`, then use `logbrief build.log`.
@@ -41,7 +50,10 @@ LogBrief: 5/5 lines; 1 error matches; 0 omitted
 [5] source.c:12
 ```
 
-`--max-lines` limits selected source lines before folding, not tokens, bytes or total rendered lines. JSON exposes `input_lines`, `selected_lines`, `omitted_lines`, `error_lines`, and entries with original start/end positions. Redaction happens before selection. Errors are keyword matches, not semantic diagnosis; omitted content may be relevant. Input is read into memory, so split very large logs first. UTF-8 files with invalid bytes use replacement characters.
+`--max-lines` limits selected source lines before folding, not tokens, bytes or total rendered lines. JSON exposes `input_lines`, `selected_lines`, `omitted_lines`, `error_lines`, and entries with original start/end positions. Redaction happens before selection. Errors are keyword matches, not semantic diagnosis; omitted content may be relevant. Input is read into memory, so split very large logs first. Input is decoded as UTF-8 from files or pipes. Invalid bytes use replacement
+characters. In older PowerShell sessions, set
+`$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` before piping text
+to Python.
 
 Credential masking is best effort, not a security guarantee. Review summaries before sharing; arbitrary personal data and unknown secret formats are not detected. This tool never uploads logs or executes their contents.
 

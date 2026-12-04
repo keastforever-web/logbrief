@@ -24,7 +24,7 @@ def clean(text):
     return text
 
 
-def summarize(text, max_lines=80, context=2, matches=None):
+def summarize(text, max_lines=80, context=2, matches=None, *, focus=False):
     if max_lines < 1 or context < 0:
         raise ValueError("max_lines must be positive and context nonnegative")
     lines = clean(text).splitlines()
@@ -38,7 +38,8 @@ def summarize(text, max_lines=80, context=2, matches=None):
             for i in reversed(hits):
                 yield i + distance
                 yield i - distance
-        yield from range(len(lines) - 1, -1, -1)
+        if not focus:
+            yield from range(len(lines) - 1, -1, -1)
     selected = set(list(reversed(hits))[:max_lines])
     # Keep ordinary Python traceback frames together when the remaining budget fits.
     groups = []
@@ -96,14 +97,19 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="machine-readable summary")
     parser.add_argument("--match", action="append", default=[], metavar="TEXT",
                         help="additional case-insensitive literal priority text; repeatable")
+    parser.add_argument("--focus", action="store_true",
+                        help="show matches and their context without filling space with recent output")
     parser.add_argument("--fail-on-match", action="store_true",
                         help="exit 1 when built-in or custom priority text matches")
     args = parser.parse_args(argv)
     if args.max_lines < 1 or args.context < 0:
         parser.error("--max-lines must be positive; --context must be nonnegative")
     try:
-        text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8", errors="replace")
-        result = summarize(text, args.max_lines, args.context, matches=args.match)
+        if args.file == "-":
+            text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+        else:
+            text = Path(args.file).read_text(encoding="utf-8", errors="replace")
+        result = summarize(text, args.max_lines, args.context, matches=args.match, focus=args.focus)
         print(json.dumps(result, ensure_ascii=True, indent=2) if args.json else render(result), end="\n" if args.json else "")
     except (OSError, UnicodeError) as exc:
         parser.exit(2, f"logbrief: {exc}\n")

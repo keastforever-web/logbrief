@@ -125,5 +125,20 @@ class LogBriefTests(unittest.TestCase):
         self.assertEqual(process.returncode, 2)
 
 
+    def test_focus_cli_reads_utf8_pipe_and_excludes_unrelated_output(self):
+        command = [sys.executable, str(Path(__file__).with_name('logbrief.py')),
+                   '--json', '--focus', '--context', '1', '--fail-on-match']
+        text = 'noise\nprevious\nerror: \u4e2d\u6587\nnext\nunrelated\n'
+        process = subprocess.run(command, input=text.encode('utf-8'), capture_output=True)
+        self.assertEqual(process.returncode, 1, process.stderr)
+        report = json.loads(process.stdout)
+        self.assertEqual(report['selected_lines'], 3)
+        self.assertEqual([entry['start'] for entry in report['entries']], [2, 3, 4])
+        self.assertEqual(report['entries'][1]['text'], 'error: \u4e2d\u6587')
+        quiet = subprocess.run(command, input=b'unrelated\n', capture_output=True)
+        self.assertEqual(quiet.returncode, 0, quiet.stderr)
+        self.assertEqual(json.loads(quiet.stdout)['entries'], [])
+
+
 if __name__ == '__main__':
     unittest.main()
